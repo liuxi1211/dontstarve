@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>余烬笔记 · 地图展示原型（地点节点图）</title>
+<style>
+:root{
+  --ink:#0f0c08;--ink-2:#16120d;--panel:#1d1710;--panel-2:#261e15;
+  --paper:#d8c39a;--paper-dim:#ad9a75;--paper-faint:#7c6d53;
+  --gold:#e3ad50;--gold-2:#c88d39;--ember:#d86432;--moss:#8d9d64;--cyan:#79b8bf;--blood:#c94e3f;--bone:#f2e7ce;--muted:#93846a;
+  --line:rgba(216,195,154,.16);--line-strong:rgba(216,195,154,.32);
+  --serif:"STKaiti","KaiTi","FangSong","Noto Serif SC","Songti SC",serif;
+  --body:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{margin:0;color:var(--paper);font-family:var(--body);background:#090705}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+svg{display:block}
+.icon{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+::-webkit-scrollbar{display:none}
+*{scrollbar-width:none}
+
+.stage{min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:44px;padding:32px 24px;background:
+  radial-gradient(900px 600px at 12% 0%,rgba(170,105,44,.13),transparent 60%),
+  radial-gradient(800px 600px at 100% 100%,rgba(68,92,60,.11),transparent 60%),#090705}
+.guide{width:300px;flex:none}
+.guide-kicker{font-size:10px;letter-spacing:.22em;color:var(--gold-2);margin-bottom:10px}
+.guide h1{margin:0 0 8px;font-family:var(--serif);font-weight:400;font-size:28px;letter-spacing:.08em;color:var(--bone)}
+.guide-lead{margin:0 0 22px;font-size:12px;line-height:1.8;color:var(--paper-dim)}
+.legend{display:grid;gap:14px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.legend-item{display:flex;align-items:flex-start;gap:12px}
+.legend-mark{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;border:1.5px solid rgba(204,177,127,.7);background:#1a1510;color:var(--paper-dim);font-size:11px}
+.legend-mark.fog{border-style:dashed;border-color:rgba(117,102,76,.6);color:var(--muted)}
+.legend-mark.danger{border-color:rgba(201,78,63,.8);color:#d78a72}
+.legend-mark.camp{border-color:var(--gold);color:var(--gold);box-shadow:0 0 14px rgba(227,173,80,.22)}
+.legend-txt b{display:block;font-size:12px;font-weight:500;color:var(--bone);margin-bottom:2px}
+.legend-txt span{font-size:11px;line-height:1.6;color:var(--paper-dim)}
+.route-key{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--paper-dim)}
+.route-key svg{width:44px;height:12px;flex:none}
+.guide-tip{margin:18px 0 0;font-size:11px;line-height:1.8;color:var(--paper-faint)}
+.guide-tip b{color:var(--paper-dim);font-weight:500}
+
+/* ============ 手机外框 ============ */
+.phone-wrap{flex:none}
+.phone{position:relative;width:390px;height:844px;max-height:calc(100dvh - 48px);min-height:640px;overflow:hidden;background:#14100b;isolation:isolate;border-radius:34px;border:1px solid rgba(216,195,154,.18);box-shadow:0 34px 90px rgba(0,0,0,.72),0 0 0 8px rgba(25,20,14,.9)}
+
+/* ============ HUD ============ */
+.hud{position:absolute;left:0;right:0;top:0;z-index:20;padding:10px 12px 8px;background:linear-gradient(180deg,rgba(16,13,9,.98) 0%,rgba(17,14,10,.94) 70%,rgba(17,14,10,.78) 100%);border-bottom:1px solid rgba(216,195,154,.18);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.hud-row{display:flex;align-items:center;justify-content:space-between;gap:10px;height:48px}
+.hud-brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-mark{width:32px;height:32px;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--gold);background:radial-gradient(circle at 40% 30%,rgba(227,173,80,.2),transparent 65%);transform:rotate(-2deg);flex:none}
+.brand-mark .icon{font-size:18px}
+.brand-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.brand-name{font-family:var(--serif);font-size:17px;letter-spacing:.1em;color:var(--bone);line-height:1.05;white-space:nowrap}
+.brand-day{font-size:10px;color:var(--muted);letter-spacing:.08em;white-space:nowrap}
+.brand-day b{color:var(--gold);font-weight:500}
+.time-chip{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;padding-right:2px}
+.time-chip b{font-family:Georgia,serif;font-size:15px;font-weight:400;color:var(--bone);letter-spacing:.02em}
+.time-chip span{font-size:9px;color:var(--muted);letter-spacing:.1em}
+.hud-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:4px}
+.mstat{display:flex;align-items:center;gap:6px;min-width:0}
+.mstat-ico{font-size:15px;display:grid;place-items:center;flex:none}
+.mstat.hp .mstat-ico{color:var(--blood)}.mstat.hunger .mstat-ico{color:var(--gold)}.mstat.sanity .mstat-ico{color:var(--cyan)}
+.mstat-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mstat-line{display:flex;justify-content:space-between;align-items:baseline;font-size:9px;color:var(--muted);letter-spacing:.02em}
+.mstat-line b{font-family:Georgia,serif;font-size:10.5px;color:var(--bone);font-weight:400}
+.bar{height:4px;background:#2b2218;border:1px solid rgba(0,0,0,.5);overflow:hidden}
+.bar>i{display:block;height:100%}
+.mstat.hp .bar>i{background:linear-gradient(90deg,#8f352c,#cf5a47)}
+.mstat.hunger .bar>i{background:linear-gradient(90deg,#a56c28,#e0aa4c)}
+.mstat.sanity .bar>i{background:linear-gradient(90deg,#49727d,#82bcc5)}
+.hud-ribbon{display:flex;gap:5px;margin-top:6px;overflow-x:auto;white-space:nowrap;padding-bottom:1px}
+.hchip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--line);font-size:9.5px;color:var(--muted);letter-spacing:.02em;flex:none;background:rgba(255,255,255,.015)}
+.hchip .icon{font-size:11px;color:var(--paper-dim)}
+.hchip b{color:var(--paper);font-weight:500}
+.hchip.warn{border-color:rgba(216,100,50,.42);color:#e6a27e;background:rgba(140,52,28,.14)}
+.hchip.warn .icon{color:var(--ember)}
+
+/* ============ 地图页 ============ */
+.map-screen{position:absolute;inset:0;z-index:2;overflow:hidden;background:radial-gradient(ellipse at 48% 34%,rgba(104,84,48,.42),transparent 62%),radial-gradient(ellipse at 8% 88%,rgba(48,62,36,.36),transparent 55%),linear-gradient(180deg,#1a160f,#100d09)}
+.map-screen::before{content:"";position:absolute;inset:0;opacity:.32;background-image:linear-gradient(rgba(216,195,154,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(216,195,154,.05) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at 50% 42%,#000 30%,transparent 85%);pointer-events:none}
+.map-toolbar{position:absolute;left:12px;right:12px;top:136px;z-index:8;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+.map-toolbar>*{pointer-events:auto}
+.map-title{display:flex;flex-direction:column;gap:5px;min-width:0}
+.map-title-row{display:flex;align-items:center;gap:6px;font-family:var(--serif);font-size:15px;letter-spacing:.08em;color:var(--bone);text-shadow:0 2px 6px #000;white-space:nowrap}
+.map-title-row .icon{font-size:14px;color:var(--gold)}
+.map-title-row span{color:var(--paper-dim);font-size:11.5px;letter-spacing:.04em}
+.map-badges{display:flex;gap:5px;flex-wrap:wrap}
+.map-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid rgba(216,195,154,.18);background:rgba(11,9,6,.66);font-size:9px;letter-spacing:.05em;color:var(--paper-dim);width:max-content;backdrop-filter:blur(3px)}
+.map-badge i{width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 7px var(--gold);display:block}
+.map-badge .icon{font-size:10px;color:var(--paper-faint)}
+.view-tabs{display:flex;flex:none;border:1px solid var(--line);background:rgba(13,10,7,.78);backdrop-filter:blur(4px)}
+.view-tabs button{padding:7px 9px;font-size:10.5px;letter-spacing:.08em;color:var(--paper-dim);border-left:1px solid var(--line);transition:background .15s,color .15s}
+.view-tabs button:first-child{border-left:0}
+.view-tabs button.on{background:rgba(227,173,80,.16);color:#f3cc82}
+.view-tabs button:hover{color:var(--bone)}
+.map-art{position:absolute;left:0;top:128px;width:100%;height:calc(100% - 128px - 64px);z-index:3}
+.map-art text{font-family:var(--serif);user-select:none}
+.view{display:none}
+.view.active{display:block}
+.route{fill:none;stroke:rgba(190,164,116,.56);stroke-width:2.4;stroke-linecap:round;filter:url(#roughLine)}
+.route.dim{stroke:rgba(160,138,98,.28);stroke-dasharray:2 6}
+.route.season{stroke:rgba(121,184,191,.68);stroke-dasharray:4 6}
+.contour{fill:none;stroke:rgba(174,150,106,.13);stroke-width:1}
+.node-ring{fill:#1a1510;stroke:rgba(204,177,127,.7);stroke-width:1.8;filter:url(#roughLine);transition:stroke .15s,stroke-width .15s}
+.node-ring.danger{stroke:rgba(201,78,63,.75)}
+.node-ring.fog{fill:#13100c;stroke:rgba(117,102,76,.38);stroke-dasharray:2 4}
+.node-ring.camp{stroke:rgba(227,173,80,.85)}
+.node{cursor:pointer}
+.node:hover .node-ring{stroke:#e3ad50;stroke-width:2.3}
+.node.active .node-ring{stroke:#f4d290;stroke-width:2.8}
+.node-label{fill:#e2d0a9;font-size:13.5px;letter-spacing:.06em;text-anchor:middle;paint-order:stroke;stroke:rgba(10,8,6,.94);stroke-width:3px;stroke-linejoin:round}
+.node-sub{fill:#9b8a6d;font-size:9.5px;letter-spacing:.03em;text-anchor:middle;paint-order:stroke;stroke:rgba(10,8,6,.94);stroke-width:2.6px;stroke-linejoin:round}
+.node-sub.warn{fill:#d78a72}
+.node-sub.camp{fill:#e3ad50}
+.node-sub.hint{fill:#9b8a6d;font-style:italic}
+.node-label.foglabel{fill:#8d7d63;font-size:18px;font-family:Georgia,serif;letter-spacing:0}
+.route-label{fill:#96b5b3;font-size:9px;letter-spacing:.02em;text-anchor:middle;paint-order:stroke;stroke:rgba(12,10,7,.96);stroke-width:2.6px;stroke-linejoin:round}
+.map-hint{position:absolute;left:0;right:0;bottom:70px;z-index:6;text-align:center;font-size:9px;color:var(--paper-faint);letter-spacing:.08em;text-shadow:0 2px 6px #000;pointer-events:none;transition:opacity .2s}
+.map-bottom{position:absolute;left:0;right:0;bottom:0;z-index:12;height:64px;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid rgba(227,173,80,.34);background:linear-gradient(180deg,rgba(29,23,16,.98),rgba(16,13,9,.99));box-shadow:0 -10px 28px rgba(0,0,0,.55);transition:transform .25s}
+.mb-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mb-info span{font-size:8.5px;color:var(--paper-faint);letter-spacing:.08em}
+.mb-info b{font-family:var(--serif);font-weight:400;font-size:15px;letter-spacing:.05em;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb-info em{font-style:normal;font-size:9px;color:var(--gold);letter-spacing:.04em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:9px 12px;border:1px solid transparent;font-size:11px;letter-spacing:.05em;white-space:nowrap}
+.btn .icon{font-size:13px}
+.btn-ghost{border-color:var(--line);color:var(--paper-dim);background:rgba(255,255,255,.02)}
+.btn-primary{background:linear-gradient(180deg,#e4ae51,#bf8432);color:#24170a;border-color:#f0cb86;font-weight:600;box-shadow:0 4px 16px rgba(227,173,80,.2),inset 0 1px 0 rgba(255,255,255,.26)}
+
+/* ============ 节点详情抽屉 ============ */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:30;max-height:78%;display:flex;flex-direction:column;background:linear-gradient(180deg,#241c13,#17120d);border-top:1px solid rgba(227,173,80,.5);border-radius:20px 20px 0 0;box-shadow:0 -20px 54px rgba(0,0,0,.72);transform:translateY(104%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+.sheet.open{transform:translateY(0);visibility:visible}
+.sheet-grip{width:38px;height:4px;border-radius:2px;background:rgba(216,195,154,.25);margin:8px auto 2px;flex:none}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:5px 16px 10px;flex:none}
+.sheet-ico{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--gold);background:radial-gradient(circle at 38% 30%,rgba(227,173,80,.18),rgba(20,16,11,.6) 70%);flex:none}
+.sheet-ico .icon{font-size:19px}
+.sheet-title{flex:1;min-width:0}
+.sheet-title h2{margin:0;font-family:var(--serif);font-weight:400;font-size:19px;letter-spacing:.06em;color:var(--bone);line-height:1.2}
+.sheet-kicker{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.08em;color:var(--muted)}
+.sheet-close{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--paper-dim);flex:none;background:rgba(0,0,0,.2)}
+.sheet-close .icon{font-size:14px;transform:rotate(45deg)}
+.sheet-body{padding:0 16px 12px;overflow-y:auto;min-height:0}
+.sheet-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.stag{font-size:9px;padding:2px 7px;border:1px solid var(--line);color:var(--paper-dim);letter-spacing:.05em;white-space:nowrap}
+.stag.gold{color:#f0c575;border-color:rgba(227,173,80,.42);background:rgba(227,173,80,.08)}
+.stag.danger{color:#e39a8e;border-color:rgba(201,78,63,.45);background:rgba(201,78,63,.08)}
+.stag.cyan{color:#9ccdd1;border-color:rgba(121,184,191,.4);background:rgba(121,184,191,.07)}
+.sheet-note{margin:0 0 4px;font-size:10.5px;line-height:1.7;color:var(--paper-dim)}
+.sheet-env{display:flex;align-items:flex-start;gap:7px;margin:8px 0 2px;padding:8px 9px;border:1px solid rgba(216,195,154,.11);background:rgba(0,0,0,.2);font-size:10px;line-height:1.6;color:var(--paper-dim)}
+.sheet-env .icon{font-size:12px;color:var(--paper-faint);margin-top:1px}
+.sheet-sec{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 4px;font-size:9px;letter-spacing:.14em;color:var(--muted)}
+.sheet-sec em{font-style:normal;letter-spacing:.02em;color:var(--paper-faint);font-size:9px}
+.res-list{border-top:1px solid var(--line)}
+.res-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid rgba(216,195,154,.09)}
+.res-ico{width:22px;height:22px;display:grid;place-items:center;color:var(--paper-dim);flex:none}
+.res-ico .icon{font-size:15px}
+.res-ico.rich{color:#a9b97a}.res-ico.danger{color:#d27a6b}.res-ico.cyan{color:#82b9bd}.res-ico.gold{color:var(--gold)}
+.res-name{flex:1;min-width:0;font-size:12px;color:var(--bone);line-height:1.45}
+.res-name em{font-style:normal;color:var(--muted);font-size:10px;margin-left:4px}
+.res-sub{display:block;font-size:9px;color:var(--paper-faint);letter-spacing:.02em;margin-top:1px}
+.res-side{display:flex;align-items:center;gap:7px;flex:none}
+.state{font-size:9px;padding:2px 6px;border:1px solid var(--line);color:var(--paper-dim);white-space:nowrap;letter-spacing:.02em}
+.state.rich{color:#bfd08d;border-color:rgba(141,157,100,.48);background:rgba(141,157,100,.08)}
+.state.fair{color:#e2c17d;border-color:rgba(227,173,80,.38);background:rgba(227,173,80,.06)}
+.state.empty{color:#8f8169;border-color:rgba(147,132,106,.35)}
+.state.regrow{color:#94c6cb;border-color:rgba(121,184,191,.42);background:rgba(121,184,191,.06)}
+.state.danger{color:#e39a8e;border-color:rgba(201,78,63,.48);background:rgba(201,78,63,.08)}
+.state.neutral{color:var(--muted)}
+.meter{width:42px;height:4px;background:#2a2218;border:1px solid rgba(0,0,0,.5);overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#6f7f4c,#a3b56d)}
+.meter.warn i{background:linear-gradient(90deg,#9a7434,#dcb062)}
+.meter.danger i{background:linear-gradient(90deg,#8f352c,#cf5a47)}
+.meter.cool i{background:linear-gradient(90deg,#49727d,#82bcc5)}
+.sheet-actions{display:grid;grid-template-columns:1.15fr 1fr;gap:8px;padding:9px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(14,11,8,.72);flex:none}
+.sheet-actions .btn{padding:10px 10px;font-size:11px}
+.sheet-actions .btn.full{grid-column:1 / -1}
+.toast{position:absolute;left:50%;bottom:88px;z-index:48;transform:translate(-50%,8px);opacity:0;pointer-events:none;padding:8px 12px;background:#2b2115;border:1px solid rgba(227,173,80,.5);color:#f0d9a8;font-size:10.5px;letter-spacing:.03em;white-space:nowrap;box-shadow:0 10px 26px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){
+  .stage{flex-direction:column;gap:24px;padding:20px 12px;align-items:center}
+  .guide{width:100%;max-width:390px;order:2}
+  .guide h1{font-size:22px}
+  .phone{max-height:none;height:844px}
+}
+@media (max-width:430px){
+  .stage{padding:0}
+  .phone{width:100%;height:100dvh;max-height:none;min-height:0;border-radius:0;border:0;box-shadow:none}
+  .guide{padding:20px 16px 32px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.8c1 3.1 4.2 4.6 4.2 8.4a4.2 4.2 0 0 1-8.4 0c0-1.6.8-2.8 1.7-3.8.4 1.3 1 2 1.7 2.3.4-2.6-.2-4.7.8-6.9z"/><path d="M12 12.2c.7 1.4 2 1.9 2 3.8a2 2 0 0 1-4 0c0-1.2.9-1.8 2-3.8z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2s-7.2-4.5-7.2-9.6A4 4 0 0 1 12 8.1a4 4 0 0 1 7.2 2.5c0 5.1-7.2 9.6-7.2 9.6z"/></symbol>
+  <symbol id="i-stomach" viewBox="0 0 24 24"><path d="M8.5 3.2v4.2c0 2.3-2.2 3.4-2.2 6.5a5.7 5.7 0 0 0 11.4 0c0-2.6-1.6-3.8-1.6-6"/><path d="M8.5 3.2h3.2"/><path d="M13.5 12.5c1.6.2 2.4 1.4 2.2 3"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9.2 5.3A3 3 0 0 0 5 8.1a3 3 0 0 0 .6 4.2 3 3 0 0 0 3.6 4.7 3 3 0 0 0 5.6 0 3 3 0 0 0 3.6-4.7 3 3 0 0 0 .6-4.2 3 3 0 0 0-4.2-2.8A3 3 0 0 0 9.2 5.3z"/><path d="M12 6v12M8.4 9.2c1 .1 1.7.7 2 1.6M15.6 9.2c-1 .1-1.7.7-2 1.6M8.7 14.3c.9-.2 1.6-.6 2.1-1.2M15.3 14.3c-.9-.2-1.6-.6-2.1-1.2"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><path d="M12 8v7.2"/><path d="M12 18.6v.1"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.2s5.1 6 5.1 10.1a5.1 5.1 0 0 1-10.2 0c0-4.1 5.1-10.1 5.1-10.1z"/><path d="M9.5 14.5c.1 1.2.9 2 2 2.2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 19H3L12 3.5z"/><path d="M12 9v4.5M12 16.6v.1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.2 8.8 4l6.4 2.2L21 4v13.8L15.2 20l-6.4-2.2L3 20V6.2z"/><path d="M8.8 4v13.8M15.2 6.2V20"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.8 11.2 12 4l8.2 7.2"/><path d="M5.8 10v10h12.4V10"/><path d="M9.8 20v-5.7h4.4V20"/></symbol>
+  <symbol id="i-chest" viewBox="0 0 24 24"><path d="M4 9.5h16V20H4z"/><path d="M4 9.5 6.2 5h11.6L20 9.5"/><path d="M10 13.2h4M12 10v6.4"/></symbol>
+  <symbol id="i-wheat" viewBox="0 0 24 24"><path d="M12 21V7"/><path d="M12 9c-2.4-.4-3.8-2.1-3.8-4.4C10.6 5 12 6.7 12 9zM12 9c2.4-.4 3.8-2.1 3.8-4.4C13.4 5 12 6.7 12 9zM12 13c-2.4-.4-3.8-2.1-3.8-4.4 2.4.4 3.8 2.1 3.8 4.4zM12 13c2.4-.4 3.8-2.1 3.8-4.4-2.4.4-3.8 2.1-3.8 4.4zM12 17c-2.4-.4-3.8-2.1-3.8-4.4 2.4.4 3.8 2.1 3.8 4.4zM12 17c2.4-.4 3.8-2.1 3.8-4.4-2.4.4-3.8 2.1-3.8 4.4z"/></symbol>
+  <symbol id="i-tent" viewBox="0 0 24 24"><path d="M3 20 12 4.8 21 20H3z"/><path d="M12 4.8V20M8 20l4-8.2 4 8.2"/></symbol>
+  <symbol id="i-axe" viewBox="0 0 24 24"><path d="M14.2 3.8 20 9.6l-2.8 2.8-5.8-5.8z"/><path d="M12.2 8.2 4 20M8.8 4.2l4.8 4.8"/></symbol>
+  <symbol id="i-berry" viewBox="0 0 24 24"><circle cx="8.6" cy="14.2" r="3"/><circle cx="14.8" cy="15.4" r="2.7"/><circle cx="12" cy="10.6" r="2.8"/><path d="M12 7.8c.2-2 1.2-3.4 3-4.2"/><path d="M12.4 8.2c-1.6-1.3-3-1.6-4.6-1"/></symbol>
+  <symbol id="i-pond" viewBox="0 0 24 24"><path d="M2.8 9c2.8-3 5.2 3 8.2 0s5.4 3 10.2 0"/><path d="M2.8 14c2.8-3 5.2 3 8.2 0s5.4 3 10.2 0"/><path d="M2.8 19c2.8-3 5.2 3 8.2 0s5.4 3 10.2 0"/></symbol>
+  <symbol id="i-spider" viewBox="0 0 24 24"><ellipse cx="12" cy="13.2" rx="3.6" ry="4.2"/><circle cx="12" cy="8.2" r="2.1"/><path d="M8.4 11 4 7.8M8.2 13.4 3.5 13M8.4 15.8 4.2 19M15.6 11 20 7.8M15.8 13.4 20.5 13M15.6 15.8 19.8 19"/><path d="M10.7 8.6h.1M13.3 8.6h.1"/></symbol>
+  <symbol id="i-crossroad" viewBox="0 0 24 24"><path d="M12 2.8v18.4M2.8 12h18.4"/><path d="m12 12 5.2-5.2M12 12l-5.2 5.2"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4c3.4-1.8 6.2 1.8 10 0l2.8-.8v8.2c-3.8 1.8-6.6-1.8-10 0L6 11.4"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 8h16M2.5 12h19M5 16h14"/><path d="M7 20h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11.5A8 8 0 0 0 6.2 6.2L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 12.5a8 8 0 0 0 13.8 5.3l2.2-2.3"/><path d="M20 20v-4.5h-4.5"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 2.8 6.8 9.4h2.8L5.4 14.8h3.2L5 20.6h14l-3.6-5.8h3.2l-4.2-5.4h2.8L12 2.8z"/><path d="M12 20.6v1.6"/></symbol>
+  <symbol id="i-twig" viewBox="0 0 24 24"><path d="M5 19c4-3 8-7 12-13"/><path d="m10 14 4.5-1.5M8 16l-2.5-3.5M13 11l1-4"/></symbol>
+  <symbol id="i-grass" viewBox="0 0 24 24"><path d="M12 21V8M12 13c-2.5-1-4-3-4.5-5.5 2.7.2 4.3 1.8 4.5 5.5zM12 16c2.5-1 4-3 4.5-5.5-2.7.2-4.3 1.8-4.5 5.5zM7 21c-.5-3-1.8-5.2-4-6.5M17 21c.5-3 1.8-5.2 4-6.5"/></symbol>
+  <symbol id="i-rabbit" viewBox="0 0 24 24"><path d="M9.2 8.5C8.2 5.5 8.2 2.8 9.6 2.2c1.4-.4 2 2 1.9 5.1"/><path d="M13.2 7.4c.6-2.8 1.8-4.5 3-4 1.2.6.6 3-.7 5.1"/><ellipse cx="11.6" cy="12.2" rx="4.2" ry="4.5"/><path d="M14.2 15.7c2 1 3 2.6 2.5 4-2 .3-3.8-.8-4.8-2.4"/><circle cx="10.2" cy="11.6" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-cow" viewBox="0 0 24 24"><path d="M5 8c-1.8-.8-2.8-2.4-2.5-4.2C4.3 4 5.8 5 6.6 6.5"/><path d="M19 8c1.8-.8 2.8-2.4 2.5-4.2C19.7 4 18.2 5 17.4 6.5"/><path d="M6 8c0-2 2.7-3.5 6-3.5S18 6 18 8v5.5c0 3.6-2.7 6-6 6s-6-2.4-6-6V8z"/><ellipse cx="12" cy="15.5" rx="2.6" ry="1.8"/><circle cx="8.5" cy="11" r=".5" fill="currentColor"/><circle cx="15.5" cy="11" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-bee" viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="3.6" ry="5"/><path d="M8.4 12.5h7.2M8.4 15.5h7.2"/><path d="M9 9C6 4 2.5 5 3 8.5c.4 2.4 3 3.5 5.5 2.5M15 9c3-5 6.5-4 6 0-.4 2.4-3 3.5-5.5 2.5"/><path d="M12 9V7"/></symbol>
+  <symbol id="i-butterfly" viewBox="0 0 24 24"><path d="M12 12C8 5 3 6 3.5 11c.4 4 4.5 5 8.5 2.5M12 12c4-7 9-6 8.5-1-.4 4-4.5 5-8.5 2.5"/><path d="M12 11v8"/><path d="m10 9.5-2-2.5M14 9.5l2-2.5"/></symbol>
+  <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="2.1"/><path d="M12 6.2c-1.5-2.5-4.5-2-4.5.5S10 9.7 12 8.2c1.5-2.5 4.5-2 4.5.5S14 9.7 12 8.2z"/><path d="M12 10.3v10M12 16.3c-2.5-.5-3.5-2-3.8-3.8 2.5.2 3.6 1.5 3.8 3.8z"/></symbol>
+  <symbol id="i-pig" viewBox="0 0 24 24"><path d="M6 7c-1-2-2.4-2.8-3.8-2.4.6 1.8 1.8 3 3.8 3.4"/><path d="M18 7c1-2 2.4-2.8 3.8-2.4-.6 1.8-1.8 3-3.8 3.4"/><path d="M5.5 8c0-2.6 2.9-4.2 6.5-4.2S18.5 5.4 18.5 8v5c0 3.6-2.9 6-6.5 6s-6.5-2.4-6.5-6V8z"/><ellipse cx="12" cy="14" rx="3.2" ry="2.2"/><circle cx="9" cy="10.5" r=".5" fill="currentColor"/><circle cx="15" cy="10.5" r=".5" fill="currentColor"/></symbol>
+</svg>
+
+<div class="stage">
+  <aside class="guide">
+    <div class="guide-kicker">MAP PRESENTATION PROTOTYPE</div>
+    <h1>地点节点图</h1>
+    <p class="guide-lead">地图的单位是「地点」，不是单个资源。资源与动物聚合在节点内部，节点之间用路线连接；迷雾按节点与路线揭开，未探明时只留下方向性迹象。</p>
+    <div class="legend">
+      <div class="legend-item">
+        <span class="legend-mark"><svg class="icon" style="font-size:14px"><use href="#i-tree"/></svg></span>
+        <div class="legend-txt"><b>已探明地点</b><span>节点标题 + 代表资源 + 定性状态</span></div>
+      </div>
+      <div class="legend-item">
+        <span class="legend-mark fog">?</span>
+        <div class="legend-txt"><b>未探明（迷雾）</b><span>只有轮廓与迹象：炊烟、水声、冷风</span></div>
+      </div>
+      <div class="legend-item">
+        <span class="legend-mark danger"><svg class="icon" style="font-size:14px"><use href="#i-spider"/></svg></span>
+        <div class="legend-txt"><b>危险地点</b><span>红色描边；进入前显示已知风险</span></div>
+      </div>
+      <div class="legend-item">
+        <span class="legend-mark camp"><svg class="icon" style="font-size:14px"><use href="#i-tent"/></svg></span>
+        <div class="legend-txt"><b>营地 / 当前位置</b><span>固定起点，周围区域每局随机</span></div>
+      </div>
+      <div class="route-key">
+        <svg viewBox="0 0 44 12" aria-hidden="true"><path d="M2 6C14 1 30 11 42 6" fill="none" stroke="rgba(121,184,191,.75)" stroke-width="2" stroke-dasharray="4 5"/></svg>
+        <span>季节通路（冬季冰面 / 春季涨水）</span>
+      </div>
+    </div>
+    <p class="guide-tip"><b>怎么看：</b>顶部切换 世界 / 森林 / 草原；点击已探明节点，底部抽屉列出该地点的全部资源、动物与危险；点击迷雾节点，只看得到迹象和“观察”行动。</p>
+  </aside>
+
+  <div class="phone-wrap">
+    <div class="phone" id="phone">
+      <header class="hud">
+        <div class="hud-row">
+          <div class="hud-brand">
+            <div class="brand-mark"><svg class="icon"><use href="#i-flame"/></svg></div>
+            <div class="brand-text">
+              <span class="brand-name">余烬笔记</span>
+              <span class="brand-day">第 12 天 · <b>秋</b> · 距冬 8 天</span>
+            </div>
+          </div>
+          <div class="time-chip"><b>14:30</b><span>白天 · 晴</span></div>
+        </div>
+        <div class="hud-stats">
+          <div class="mstat hp"><span class="mstat-ico"><svg class="icon"><use href="#i-heart"/></svg></span><div class="mstat-body"><div class="mstat-line"><span>生命</span><b>138/150</b></div><div class="bar"><i style="width:92%"></i></div></div></div>
+          <div class="mstat hunger"><span class="mstat-ico"><svg class="icon"><use href="#i-stomach"/></svg></span><div class="mstat-body"><div class="mstat-line"><span>饥饿</span><b>96/150</b></div><div class="bar"><i style="width:64%"></i></div></div></div>
+          <div class="mstat sanity"><span class="mstat-ico"><svg class="icon"><use href="#i-brain"/></svg></span><div class="mstat-body"><div class="mstat-line"><span>精神</span><b>122/200</b></div><div class="bar"><i style="width:61%"></i></div></div></div>
+        </div>
+        <div class="hud-ribbon">
+          <span class="hchip"><svg class="icon"><use href="#i-temp"/></svg>18°C</span>
+          <span class="hchip"><svg class="icon"><use href="#i-drop"/></svg>潮湿 12%</span>
+          <span class="hchip"><svg class="icon"><use href="#i-flame"/></svg>光源 6h</span>
+          <span class="hchip warn"><svg class="icon"><use href="#i-alert"/></svg>猎犬 · 2 天后</span>
+        </div>
+      </header>
+
+      <section class="map-screen">
+        <div class="map-toolbar">
+          <div class="map-title">
+            <div class="map-title-row"><svg class="icon"><use href="#i-map"/></svg><span id="viewTitle" style="font-family:var(--serif);font-size:15px;color:var(--bone)">世界地图</span> <span id="viewSub">幸存者地图</span></div>
+            <div class="map-badges" id="viewBadges"></div>
+          </div>
+          <div class="view-tabs" role="tablist" aria-label="地图层级">
+            <button type="button" data-view="world">世界</button>
+            <button type="button" data-view="forest" class="on">森林</button>
+            <button type="button" data-view="grassland">草原</button>
+          </div>
+        </div>
+
+        <svg class="map-art" viewBox="0 0 390 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="地点节点地图">
+          <defs>
+            <filter id="roughLine" x="-14%" y="-14%" width="128%" height="128%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.1" xChannelSelector="R" yChannelSelector="G"/></filter>
+            <radialGradient id="fogBlob"><stop offset="0%" stop-color="#0b0907" stop-opacity=".96"/><stop offset="58%" stop-color="#0b0907" stop-opacity=".7"/><stop offset="100%" stop-color="#0b0907" stop-opacity="0"/></radialGradient>
+            <radialGradient id="campHalo"><stop offset="0%" stop-color="#e3ad50" stop-opacity=".34"/><stop offset="46%" stop-color="#e3ad50" stop-opacity=".13"/><stop offset="100%" stop-color="#e3ad50" stop-opacity="0"/></radialGradient>
+            <radialGradient id="pondWater"><stop offset="0%" stop-color="#4e8a8d" stop-opacity=".32"/><stop offset="70%" stop-color="#315d60" stop-opacity=".13"/><stop offset="100%" stop-color="#315d60" stop-opacity="0"/></radialGradient>
+            <radialGradient id="grassGlow"><stop offset="0%" stop-color="#7d8d4e" stop-opacity=".18"/><stop offset="70%" stop-color="#6b7a43" stop-opacity=".06"/><stop offset="100%" stop-color="#6b7a43" stop-opacity="0"/></radialGradient>
+            <g id="pine"><path d="M0 0C-2 4-5 8-7 11H7C5 8 2 4 0 0Z" fill="#27331f" stroke="#5d7046" stroke-width=".8"/><path d="M0 6C-3 10-6 14-9 18H9C6 14 3 10 0 6Z" fill="#27331f" stroke="#5d7046" stroke-width=".8"/><path d="M0 18V24" stroke="#5d7046" stroke-width=".9" fill="none"/></g>
+            <g id="reed"><path d="M0 18V2M-3 18V7M3 18V6M-6 18V10M6 18V11" stroke="#6a7c52" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+            <g id="tuft"><path d="M0 0c-1-4-3-6-5-7M0 0c0-4 1-7 2-8M0 0c2-4 4-5 6-6" stroke="#7a8a4f" stroke-width="1.1" fill="none" stroke-linecap="round"/></g>
+          </defs>
+
+          <!-- ================= 世界地图 ================= -->
+          <g class="view" id="view-world">
+            <g class="contour">
+              <path d="M-20 110C60 70 140 100 210 66S320 84 410 58"/>
+              <path d="M-20 150C70 108 150 140 225 104S340 124 410 100"/>
+              <path d="M-20 470C62 420 140 450 212 428S322 470 410 434"/>
+              <path d="M46 24C28 150 56 290 36 410S52 510 72 590"/>
+              <path d="M348 18C370 144 334 276 358 396S342 510 324 590"/>
+            </g>
+            <ellipse cx="92" cy="205" rx="108" ry="105" fill="rgba(60,86,52,.16)"/>
+            <ellipse cx="298" cy="200" rx="105" ry="100" fill="url(#grassGlow)"/>
+            <g opacity=".5">
+              <use href="#pine" transform="translate(34 160) scale(.7)"/><use href="#pine" transform="translate(126 118) scale(.55)"/>
+              <use href="#tuft" transform="translate(268 258) scale(.8)"/><use href="#tuft" transform="translate(334 152) scale(.7)"/>
+            </g>
+            <g opacity=".38">
+              <use href="#pine" transform="translate(24 404) scale(.46)"/><use href="#pine" transform="translate(368 402) scale(.5)"/>
+              <use href="#tuft" transform="translate(52 66) scale(.7)"/><use href="#tuft" transform="translate(340 68) scale(.7)"/>
+            </g>
+            <g>
+              <path class="route" d="M195 300C160 252 130 222 92 200"/>
+              <path class="route" d="M195 300C230 252 262 222 298 195"/>
+              <path class="route" d="M92 200C158 138 232 142 298 195"/>
+              <path class="route dim" d="M195 300C150 342 110 390 72 420"/>
+              <path class="route dim" d="M92 200C68 274 60 350 72 420"/>
+              <path class="route dim" d="M195 300C244 342 292 382 318 410"/>
+              <path class="route dim" d="M298 195C330 260 336 342 318 410"/>
+              <path class="route dim" d="M195 300C196 382 196 438 195 500"/>
+              <path class="route dim" d="M72 420C98 478 140 512 195 500"/>
+              <path class="route dim" d="M318 410C282 470 240 502 195 500"/>
+              <path class="route season" d="M92 200C140 96 246 92 298 195"/>
+            </g>
+            <text class="route-label" x="195" y="123">冬季冰面捷径</text>
+            <ellipse cx="72" cy="420" rx="82" ry="72" fill="url(#fogBlob)" opacity=".86"/>
+            <ellipse cx="318" cy="410" rx="84" ry="76" fill="url(#fogBlob)" opacity=".86"/>
+            <ellipse cx="195" cy="500" rx="90" ry="66" fill="url(#fogBlob)" opacity=".8"/>
+
+            <g class="node" data-node="camp">
+              <circle cx="195" cy="300" r="44" fill="url(#campHalo)" opacity=".8"/>
+              <circle cx="195" cy="300" r="31" fill="none" stroke="rgba(227,173,80,.6)" stroke-width="1.2" stroke-dasharray="2 4"/>
+              <circle class="node-ring camp" cx="195" cy="300" r="21"/>
+              <svg x="186" y="291" width="18" height="18" viewBox="0 0 24 24" class="icon" style="width:18px;height:18px;color:#e8b45e"><use href="#i-tent"/></svg>
+              <text class="node-label" x="195" y="339">营地</text>
+              <text class="node-sub camp" x="195" y="354">当前位置 · 主营地</text>
+            </g>
+            <g class="node" data-region="forest">
+              <circle class="node-ring" cx="92" cy="200" r="23"/>
+              <svg x="82" y="190" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#9db27a"><use href="#i-tree"/></svg>
+              <text class="node-label" x="92" y="240">森林</text>
+              <text class="node-sub" x="92" y="255">已踏勘 · 7 地点</text>
+            </g>
+            <g class="node" data-region="grassland">
+              <circle class="node-ring" cx="298" cy="195" r="23"/>
+              <svg x="288" y="185" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d6bc7d"><use href="#i-wheat"/></svg>
+              <text class="node-label" x="298" y="235">草原</text>
+              <text class="node-sub" x="298" y="250">已踏勘 · 7 地点</text>
+            </g>
+            <g class="node" data-node="w-mine">
+              <circle class="node-ring fog" cx="72" cy="420" r="20"/>
+              <text class="node-label foglabel" x="72" y="427">?</text>
+              <text class="node-label" x="72" y="459" style="fill:#b6a582;font-size:12px">未探明</text>
+              <text class="node-sub hint" x="72" y="474">金属反光 · 西</text>
+            </g>
+            <g class="node" data-node="w-swamp">
+              <circle class="node-ring fog" cx="318" cy="410" r="20"/>
+              <text class="node-label foglabel" x="318" y="417">?</text>
+              <text class="node-label" x="318" y="449" style="fill:#b6a582;font-size:12px">未探明</text>
+              <text class="node-sub hint" x="318" y="464">水腥气味 · 东</text>
+            </g>
+            <g class="node" data-node="w-cave">
+              <circle class="node-ring fog" cx="195" cy="500" r="20"/>
+              <text class="node-label foglabel" x="195" y="507">?</text>
+              <text class="node-label" x="195" y="539" style="fill:#b6a582;font-size:12px">未探明</text>
+              <text class="node-sub hint" x="195" y="554">冷风回声 · 南</text>
+            </g>
+          </g>
+
+          <!-- ================= 森林区域 ================= -->
+          <g class="view active" id="view-forest">
+            <g class="contour">
+              <path d="M-20 104C60 68 140 96 210 64S320 82 410 56"/>
+              <path d="M-20 146C70 106 150 136 225 102S340 122 410 98"/>
+              <path d="M-20 462C62 416 140 446 212 424S322 464 410 430"/>
+              <path d="M48 22C32 150 58 292 38 410S54 520 74 590"/>
+              <path d="M344 16C366 142 332 274 356 394S340 520 322 590"/>
+            </g>
+            <ellipse cx="72" cy="235" rx="94" ry="88" fill="rgba(82,102,62,.13)"/>
+            <ellipse cx="300" cy="390" rx="96" ry="86" fill="rgba(68,84,52,.13)"/>
+            <g opacity=".9">
+              <use href="#pine" transform="translate(30 74) scale(.82)"/><use href="#pine" transform="translate(50 66) scale(.62)"/><use href="#pine" transform="translate(72 78) scale(.72)"/>
+              <use href="#pine" transform="translate(350 62) scale(.82)"/><use href="#pine" transform="translate(370 54) scale(.6)"/><use href="#pine" transform="translate(378 80) scale(.68)"/>
+              <use href="#pine" transform="translate(28 320) scale(.62)"/><use href="#pine" transform="translate(20 346) scale(.5)"/>
+              <use href="#pine" transform="translate(358 286) scale(.56)"/><use href="#pine" transform="translate(376 476) scale(.6)"/><use href="#pine" transform="translate(356 498) scale(.48)"/>
+            </g>
+            <g opacity=".55"><use href="#reed" transform="translate(46 538) scale(.68)"/><use href="#reed" transform="translate(62 548) scale(.5)"/></g>
+            <ellipse cx="145" cy="492" rx="66" ry="27" fill="url(#pondWater)"/>
+            <path d="M92 492c13-8 24 7 37 0s22 7 36 0" fill="none" stroke="rgba(121,184,191,.24)" stroke-width="1"/>
+            <path d="M99 503c11-6 20 5 31 0s20 5 31 0" fill="none" stroke="rgba(121,184,191,.14)" stroke-width="1"/>
+            <g>
+              <path class="route" d="M175 315C172 265 170 205 170 140"/>
+              <path class="route" d="M175 315C145 290 110 270 72 245"/>
+              <path class="route" d="M175 315C205 285 250 255 290 235"/>
+              <path class="route" d="M175 315C210 345 260 375 300 395"/>
+              <path class="route" d="M175 315C140 350 105 380 72 405"/>
+              <path class="route" d="M175 315C165 370 152 425 145 478"/>
+              <path class="route" d="M170 140C130 160 100 200 72 245"/>
+              <path class="route" d="M170 140C210 165 255 195 290 235"/>
+              <path class="route" d="M72 245C62 300 65 355 72 405"/>
+              <path class="route" d="M290 235C310 280 310 340 300 395"/>
+              <path class="route" d="M300 395C250 440 195 468 145 478"/>
+              <path class="route" d="M72 405C95 445 120 465 145 478"/>
+              <path class="route dim" d="M170 140C132 112 96 102 60 100"/>
+              <path class="route season" d="M145 478C190 520 260 535 335 505"/>
+            </g>
+            <text class="route-label" x="248" y="547">冬季冰面捷径</text>
+            <ellipse cx="60" cy="100" rx="72" ry="64" fill="url(#fogBlob)" opacity=".72"/>
+            <ellipse cx="335" cy="505" rx="76" ry="68" fill="url(#fogBlob)" opacity=".8"/>
+
+            <g class="node" data-node="f-crossroad">
+              <circle class="node-ring" cx="175" cy="315" r="22"/>
+              <svg x="165" y="305" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#c2ab80"><use href="#i-crossroad"/></svg>
+              <text class="node-label" x="175" y="354">林间岔路</text>
+              <text class="node-sub" x="175" y="369">入口 · 三条小径</text>
+            </g>
+            <g class="node" data-node="f-oldtree">
+              <circle class="node-ring" cx="170" cy="140" r="21"/>
+              <svg x="160" y="130" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#a9b97a"><use href="#i-tree"/></svg>
+              <text class="node-label" x="170" y="179">古树空地</text>
+              <text class="node-sub" x="170" y="194">高地 · 可观察</text>
+            </g>
+            <g class="node" data-node="f-berry">
+              <circle class="node-ring" cx="72" cy="245" r="21"/>
+              <svg x="62" y="235" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d78e85"><use href="#i-berry"/></svg>
+              <text class="node-label" x="72" y="284">浆果林</text>
+              <text class="node-sub" x="72" y="299">浆果×3 · 兔 · 蝶</text>
+            </g>
+            <g class="node" data-node="f-spider">
+              <circle class="node-ring danger" cx="290" cy="235" r="21"/>
+              <svg x="280" y="225" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d27a6b"><use href="#i-spider"/></svg>
+              <text class="node-label" x="290" y="274">蜘蛛巢</text>
+              <text class="node-sub warn" x="290" y="289">蛛丝 · 夜间活跃</text>
+            </g>
+            <g class="node" data-node="f-wood">
+              <circle class="node-ring" cx="300" cy="395" r="21"/>
+              <svg x="290" y="385" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#c9a56b"><use href="#i-axe"/></svg>
+              <text class="node-label" x="300" y="434">伐木场</text>
+              <text class="node-sub" x="300" y="449">树×6 · 树苗 · 枝</text>
+            </g>
+            <g class="node" data-node="f-abandoned">
+              <circle class="node-ring" cx="72" cy="405" r="21"/>
+              <svg x="62" y="395" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#b8a274"><use href="#i-chest"/></svg>
+              <text class="node-label" x="72" y="444">废弃营地</text>
+              <text class="node-sub" x="72" y="459">旧箱 · 蓝图 · 灰烬</text>
+            </g>
+            <g class="node" data-node="f-pond">
+              <circle class="node-ring" cx="145" cy="478" r="21"/>
+              <svg x="135" y="468" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#82b9bd"><use href="#i-pond"/></svg>
+              <text class="node-label" x="145" y="517">池塘</text>
+              <text class="node-sub" x="145" y="532">鱼 · 蛙 · 芦苇</text>
+            </g>
+            <g class="node" data-node="f-fog1">
+              <circle class="node-ring fog" cx="60" cy="100" r="19"/>
+              <text class="node-label foglabel" x="60" y="107">?</text>
+              <text class="node-sub hint" x="60" y="136">隐约炊烟</text>
+            </g>
+            <g class="node" data-node="f-fog2">
+              <circle class="node-ring fog" cx="335" cy="505" r="19"/>
+              <text class="node-label foglabel" x="335" y="512">?</text>
+              <text class="node-sub hint" x="335" y="542">水声 · 东</text>
+            </g>
+          </g>
+
+          <!-- ================= 草原区域 ================= -->
+          <g class="view" id="view-grassland">
+            <g class="contour">
+              <path d="M-20 100C60 64 140 92 210 62S320 80 410 54"/>
+              <path d="M-20 160C70 122 150 150 225 118S340 138 410 114"/>
+              <path d="M-20 450C62 408 140 436 212 414S322 454 410 420"/>
+              <path d="M-20 512C70 470 150 496 225 474S336 512 410 486"/>
+              <path d="M50 20C30 150 58 292 36 412S52 520 72 590"/>
+            </g>
+            <ellipse cx="80" cy="225" rx="110" ry="100" fill="url(#grassGlow)"/>
+            <ellipse cx="300" cy="360" rx="112" ry="112" fill="url(#grassGlow)"/>
+            <g opacity=".78">
+              <use href="#tuft" transform="translate(30 88) scale(.8)"/><use href="#tuft" transform="translate(352 72) scale(.8)"/><use href="#tuft" transform="translate(46 300) scale(.68)"/>
+              <use href="#tuft" transform="translate(360 318) scale(.7)"/><use href="#tuft" transform="translate(248 544) scale(.7)"/><use href="#tuft" transform="translate(38 440) scale(.62)"/>
+              <use href="#tuft" transform="translate(140 214) scale(.56)"/><use href="#tuft" transform="translate(340 470) scale(.56)"/>
+            </g>
+            <g fill="#e3ad50" opacity=".55">
+              <circle cx="258" cy="96" r="1.4"/><circle cx="282" cy="76" r="1.1"/><circle cx="330" cy="270" r="1.4"/><circle cx="28" cy="184" r="1.2"/><circle cx="228" cy="468" r="1.2"/><circle cx="346" cy="182" r="1.3"/><circle cx="148" cy="540" r="1.1"/>
+            </g>
+            <g opacity=".55"><use href="#reed" transform="translate(150 452) scale(.6)"/><use href="#reed" transform="translate(58 458) scale(.5)"/></g>
+            <ellipse cx="100" cy="424" rx="64" ry="26" fill="url(#pondWater)"/>
+            <path d="M50 424c12-7 22 6 34 0s20 6 33 0" fill="none" stroke="rgba(121,184,191,.22)" stroke-width="1"/>
+            <g>
+              <path class="route" d="M195 95C155 130 110 165 78 215"/>
+              <path class="route" d="M195 95C235 130 278 165 305 210"/>
+              <path class="route" d="M195 95C195 160 195 235 195 310"/>
+              <path class="route" d="M78 215C110 250 150 280 195 310"/>
+              <path class="route" d="M305 210C270 250 230 280 195 310"/>
+              <path class="route" d="M78 215C70 280 82 350 100 415"/>
+              <path class="route" d="M195 310C170 350 130 385 100 415"/>
+              <path class="route" d="M195 310C230 345 265 370 290 395"/>
+              <path class="route" d="M305 210C315 270 310 330 290 395"/>
+              <path class="route" d="M290 395C310 435 318 470 322 505"/>
+              <path class="route dim" d="M78 215C40 300 35 430 55 520"/>
+              <path class="route season" d="M100 415C155 455 225 450 290 395"/>
+            </g>
+            <text class="route-label" x="195" y="462">冬季冰面捷径</text>
+            <ellipse cx="55" cy="520" rx="74" ry="66" fill="url(#fogBlob)" opacity=".78"/>
+
+            <g class="node" data-node="g-entry">
+              <circle class="node-ring" cx="195" cy="95" r="21"/>
+              <svg x="185" y="85" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#c2ab80"><use href="#i-crossroad"/></svg>
+              <text class="node-label" x="195" y="134">草原入口</text>
+              <text class="node-sub" x="195" y="149">来自营地 · 土路</text>
+            </g>
+            <g class="node" data-node="g-meadow">
+              <circle class="node-ring" cx="78" cy="215" r="21"/>
+              <svg x="68" y="205" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#a9b97a"><use href="#i-grass"/></svg>
+              <text class="node-label" x="78" y="254">草场</text>
+              <text class="node-sub" x="78" y="269">草×8 · 兔 · 蝶</text>
+            </g>
+            <g class="node" data-node="g-flower">
+              <circle class="node-ring" cx="305" cy="210" r="21"/>
+              <svg x="295" y="200" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#e0a96d"><use href="#i-flower"/></svg>
+              <text class="node-label" x="305" y="249">花田</text>
+              <text class="node-sub" x="305" y="264">花 · 蜂 · 蝶</text>
+            </g>
+            <g class="node" data-node="g-rabbit">
+              <circle class="node-ring" cx="195" cy="310" r="21"/>
+              <svg x="185" y="300" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d8c59a"><use href="#i-rabbit"/></svg>
+              <text class="node-label" x="195" y="349">兔子窝</text>
+              <text class="node-sub" x="195" y="364">兔×4 · 胡萝卜</text>
+            </g>
+            <g class="node" data-node="g-pond">
+              <circle class="node-ring" cx="100" cy="415" r="21"/>
+              <svg x="90" y="405" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#82b9bd"><use href="#i-pond"/></svg>
+              <text class="node-label" x="100" y="454">池塘</text>
+              <text class="node-sub" x="100" y="469">鱼 · 蛙 · 芦苇</text>
+            </g>
+            <g class="node" data-node="g-cattle">
+              <circle class="node-ring" cx="290" cy="395" r="21"/>
+              <svg x="280" y="385" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#c7ac7d"><use href="#i-cow"/></svg>
+              <text class="node-label" x="290" y="434">牛群</text>
+              <text class="node-sub warn" x="290" y="449">牛毛 · 春季发情</text>
+            </g>
+            <g class="node" data-node="g-spider">
+              <circle class="node-ring danger" cx="322" cy="505" r="21"/>
+              <svg x="312" y="495" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d27a6b"><use href="#i-spider"/></svg>
+              <text class="node-label" x="322" y="544">蜘蛛巢</text>
+              <text class="node-sub warn" x="322" y="559">蛛丝 · 夜间活跃</text>
+            </g>
+            <g class="node" data-node="g-fog">
+              <circle class="node-ring fog" cx="55" cy="520" r="19"/>
+              <text class="node-label foglabel" x="55" y="527">?</text>
+              <text class="node-sub hint" x="55" y="556">大型蹄印 · 西南</text>
+            </g>
+          </g>
+        </svg>
+
+        <div class="map-hint" id="mapHint">点击节点查看内容 · 点击“森林 / 草原”进入区域</div>
+        <div class="map-bottom" id="mapBottom">
+          <div class="mb-info"><span>当前位置</span><b id="posName">森林 · 林间岔路</b><em id="posSub">距营地 1 节点 / 1.5h</em></div>
+          <button class="btn btn-primary" id="returnBtn"><svg class="icon"><use href="#i-tent"/></svg>沿路回营</button>
+        </div>
+
+        <div class="sheet" id="sheet" aria-live="polite">
+          <div class="sheet-grip"></div>
+          <div class="sheet-head">
+            <div class="sheet-ico"><svg class="icon"><use id="sheetIconUse" href="#i-flag"/></svg></div>
+            <div class="sheet-title">
+              <h2 id="sheetTitle">节点</h2>
+              <span class="sheet-kicker" id="sheetKicker"></span>
+            </div>
+            <button class="sheet-close" id="sheetClose" aria-label="关闭"><svg class="icon"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="sheet-body" id="sheetBody"></div>
+          <div class="sheet-actions" id="sheetActions"></div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var phone = document.getElementById('phone');
+  var sheet = document.getElementById('sheet');
+  var sheetBody = document.getElementById('sheetBody');
+  var sheetActions = document.getElementById('sheetActions');
+  var sheetTitle = document.getElementById('sheetTitle');
+  var sheetKicker = document.getElementById('sheetKicker');
+  var sheetIconUse = document.getElementById('sheetIconUse');
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  var views = {
+    world: {
+      title: '世界地图', sub: '幸存者地图',
+      badges: [{dot:true,text:'已探明 3'},{icon:'i-fog',text:'3 处未探明'}],
+      pos: '营地', sub: '当前位置 · 距营地 0',
+      hint: '点击节点查看内容 · 点击“森林 / 草原”进入区域'
+    },
+    forest: {
+      title: '区域地图', sub: '黑森林西缘',
+      badges: [{dot:true,text:'已踏勘 7'},{icon:'i-fog',text:'2 处未探明'},{icon:'i-sun',text:'秋 · 14:30'}],
+      pos: '森林 · 林间岔路', sub: '距营地 1 节点 / 1.5h',
+      hint: '点击节点查看内容 · 蓝色虚线为季节通路'
+    },
+    grassland: {
+      title: '区域地图', sub: '南侧草原',
+      badges: [{dot:true,text:'已踏勘 7'},{icon:'i-fog',text:'1 处未探明'},{icon:'i-sun',text:'秋 · 14:30'}],
+      pos: '草原 · 草原入口', sub: '距营地 1 节点 / 2h',
+      hint: '点击节点查看内容 · 蓝色虚线为季节通路'
+    }
+  };
+
+  var details = {
+    camp: {
+      title: '营地 · 主营地', kicker: '起始区域 · 固定节点', icon: 'i-tent', iconColor: '#e8b45e',
+      tags: [{text:'当前位置', cls:'gold'},{text:'安全', cls:'cyan'}],
+      note: '火坑燃料 18h · 食物可撑 5 天 · 木材不足，西侧森林尚未探明。',
+      env: '营地 · 可休息、烹饪、制作、整理背包；回营不重置时间与天气。',
+      rows: [
+        {icon:'i-flame', color:'gold', name:'火坑', count:'燃料 18h', state:'稳定', cls:'rich'},
+        {icon:'i-chest', color:'gold', name:'储藏箱', count:'12/20', state:'一般', cls:'fair', meter:60}
+      ],
+      actions: [{label:'进入营地', toast:'进入营地总览（原型演示）', primary:true},{label:'查看营地缺口', toast:'食物可撑 5 天 · 燃料 18h'}]
+    },
+    'w-mine': {
+      title: '未探明区域', kicker: '西侧 · 距离未知', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''}],
+      note: '迹象：风里有金属反光，路边碎石逐渐变黑。只知方向，不知资源与危险。',
+      env: '未踏勘 · 耗时、地形与危险均不确定。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：确认是矿区轮廓（可能推进时间）', primary:true},{label:'记下标记 · 0m', toast:'已标记：西 · 金属反光'}]
+    },
+    'w-swamp': {
+      title: '未探明区域', kicker: '东侧 · 距离未知', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''}],
+      note: '迹象：空气里有水腥味，路面逐渐变软，远处有芦苇的摩擦声。',
+      env: '未踏勘 · 春季可能涨水封路。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：低洼沼泽地形（可能推进时间）', primary:true},{label:'记下标记 · 0m', toast:'已标记：东 · 水腥味'}]
+    },
+    'w-cave': {
+      title: '未探明区域', kicker: '南侧 · 距离未知', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''}],
+      note: '迹象：冷风从地面裂隙吹出，隐约有回声，附近蝙蝠出没。',
+      env: '未踏勘 · 需要光源才能深入。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：可能是洞穴入口（可能推进时间）', primary:true},{label:'记下标记 · 0m', toast:'已标记：南 · 冷风回声'}]
+    },
+    'f-crossroad': {
+      title: '林间岔路', kicker: '森林入口 · 三条小径', icon: 'i-crossroad', iconColor: '#c2ab80',
+      tags: [{text:'已踏勘', cls:''},{text:'入口', cls:'gold'}],
+      note: '三条小径分别通向浆果林、蜘蛛巢与伐木场；路牌上的刻痕指向北方高地。',
+      env: '密林边缘 · 白天视线正常 · 夜间视野 -1。',
+      rows: [
+        {icon:'i-grass', color:'rich', name:'草', count:'×4', state:'一般', cls:'fair', meter:50},
+        {icon:'i-twig', color:'', name:'树枝', count:'×4', state:'一般', cls:'fair', meter:50},
+        {icon:'i-flag', color:'gold', name:'旧路牌', count:'可观察', state:'未使用', cls:'neutral'}
+      ],
+      actions: [{label:'采集草 · 1h', toast:'采集草 · 推进 1h', primary:true},{label:'观察路牌 · 1h', toast:'观察：揭示古树空地方向'}]
+    },
+    'f-oldtree': {
+      title: '古树空地', kicker: '地标 · 开阔高地', icon: 'i-tree', iconColor: '#a9b97a',
+      tags: [{text:'已踏勘', cls:''},{text:'地标', cls:'gold'}],
+      note: '一棵需要三人合抱的古树，树冠遮住了半边天空，树根间有鸟巢。',
+      env: '开阔高地 · 观察可多看一阶相邻节点 · 夜间视线较远。',
+      rows: [
+        {icon:'i-tree', color:'rich', name:'古树', count:'地标', state:'可观察', cls:'rich'},
+        {icon:'i-twig', color:'', name:'树枝', count:'×3', state:'一般', cls:'fair', meter:50},
+        {icon:'i-tree', color:'', name:'树苗', count:'×1', state:'少量', cls:'empty', meter:25}
+      ],
+      actions: [{label:'观察四周 · 1h', toast:'观察：揭示相邻一阶节点与季节通路', primary:true},{label:'采集树枝 · 1h', toast:'采集树枝 · 推进 1h'}]
+    },
+    'f-berry': {
+      title: '浆果林', kicker: '资源点 · 密林', icon: 'i-berry', iconColor: '#d78e85',
+      tags: [{text:'已踏勘', cls:''},{text:'食物', cls:'gold'}],
+      note: '浆果丛被藤蔓围成一小片，白天有蝴蝶和兔子出没，地面留着新鲜啃痕。',
+      env: '密林 · 夜间视野 -1 · 秋季浆果再生快。',
+      rows: [
+        {icon:'i-berry', color:'rich', name:'浆果丛', count:'×3', state:'丰富', cls:'rich', meter:75},
+        {icon:'i-rabbit', color:'', name:'兔子', count:'常见', state:'可捕猎', cls:'fair', meter:60},
+        {icon:'i-butterfly', color:'', name:'蝴蝶', count:'白天', state:'出现', cls:'neutral'}
+      ],
+      actions: [{label:'采集浆果 · 1h', toast:'采集浆果 · 推进 1h（原型演示）', primary:true},{label:'观察踪迹 · 1h', toast:'观察：发现兔子洞方向'}]
+    },
+    'f-spider': {
+      title: '蜘蛛巢', kicker: '危险点 · 蛛网密布', icon: 'i-spider', iconColor: '#d27a6b',
+      tags: [{text:'已踏勘', cls:''},{text:'危险', cls:'danger'}],
+      note: '三层高的蜘蛛巢挂在树干上，周围缠满蛛丝，地上散落着骨头。',
+      env: '密林 · 白天可清理 · 夜间蜘蛛成群活跃。',
+      rows: [
+        {icon:'i-spider', color:'danger', name:'蜘蛛巢', count:'×1', state:'夜间活跃', cls:'danger'},
+        {icon:'i-spider', color:'', name:'蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
+        {icon:'i-spider', color:'', name:'骸骨', count:'可搜索', state:'精神代价', cls:'neutral'}
+      ],
+      actions: [{label:'白天清理 · 2h', toast:'开始清理蜘蛛巢（有风险，原型演示）', primary:true},{label:'绕开 · 30m', toast:'绕开蜘蛛巢，前往相邻节点'}]
+    },
+    'f-wood': {
+      title: '伐木场', kicker: '资源点 · 密林', icon: 'i-axe', iconColor: '#c9a56b',
+      tags: [{text:'已踏勘', cls:''},{text:'建材', cls:'gold'}],
+      note: '一片密集的针叶林，树桩上留着旧斧痕，林间可以听见啄木声。',
+      env: '密林 · 过度砍伐会减少资源 · 滥砍有树精风险。',
+      rows: [
+        {icon:'i-tree', color:'gold', name:'树木', count:'×6', state:'丰富', cls:'rich', meter:85},
+        {icon:'i-tree', color:'', name:'树苗', count:'×2', state:'一般', cls:'fair', meter:45},
+        {icon:'i-twig', color:'', name:'树枝', count:'×3', state:'一般', cls:'fair', meter:50}
+      ],
+      actions: [{label:'砍伐 1 次 · 1h', toast:'砍伐 · 推进 1h，获得木材', primary:true},{label:'连续砍伐至 80% · 4h', toast:'连续砍伐 · 推进 4h（原型演示）'}]
+    },
+    'f-abandoned': {
+      title: '废弃营地', kicker: '兴趣点 · 林间空地', icon: 'i-chest', iconColor: '#b8a274',
+      tags: [{text:'已踏勘', cls:''},{text:'可搜索', cls:'gold'}],
+      note: '破帐篷塌了一半，火堆里还有余温，角落里有一只上锁的旧箱子。',
+      env: '林间空地 · 可扎营过夜 · 搜索可能触发事件。',
+      rows: [
+        {icon:'i-chest', color:'', name:'旧箱子', count:'×1', state:'可搜索', cls:'fair', meter:55},
+        {icon:'i-map', color:'', name:'蓝图', count:'可能有', state:'未知', cls:'neutral'},
+        {icon:'i-flame', color:'', name:'灰烬', count:'少量', state:'可拾取', cls:'empty', meter:20}
+      ],
+      actions: [{label:'搜索 · 1h', toast:'搜索废弃营地 · 推进 1h（可能触发事件）', primary:true},{label:'扎营过夜', toast:'原地扎营 · 消耗燃料与食物'}]
+    },
+    'f-pond': {
+      title: '池塘', kicker: '水源 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
+      tags: [{text:'已踏勘', cls:''},{text:'水源', cls:'cyan'}],
+      note: '水面平静，岸边有成片的芦苇和青蛙脚印；冬天这里会变成一条捷径。',
+      env: '水源 · 秋季可钓鱼 · 冬季结冰可通行 · 春季青蛙活跃。',
+      rows: [
+        {icon:'i-pond', color:'cyan', name:'鱼', count:'可钓', state:'一般', cls:'fair', meter:55},
+        {icon:'i-pond', color:'', name:'青蛙', count:'春季', state:'春季活跃', cls:'neutral'},
+        {icon:'i-grass', color:'', name:'芦苇', count:'×3', state:'一般', cls:'fair', meter:50}
+      ],
+      actions: [{label:'钓鱼 · 1h', toast:'钓鱼 · 推进 1h（原型演示）', primary:true},{label:'查看冰面 · 0m', toast:'冬季结冰时，可直通东侧未探明区域'}]
+    },
+    'f-fog1': {
+      title: '未探明地点', kicker: '北侧 · 高地方向', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''}],
+      note: '迹象：树梢方向飘着一缕炊烟，时有时无；可能有其他人活动。',
+      env: '未探明 · 只有方向性迹象，不知道这里是资源、地标还是危险。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：确认炊烟位置（可能推进时间）', primary:true},{label:'前往侦察 · 1.5h', toast:'前往未探明地点（未知风险）'}]
+    },
+    'f-fog2': {
+      title: '未探明地点', kicker: '东侧 · 蓝色虚线尽头', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''},{text:'季节通路', cls:'cyan'}],
+      note: '迹象：风里有水声与芦苇摩擦声；冬天池塘结冰后，可以沿冰面走到这里。',
+      env: '未探明 · 冬季冰面捷径的尽头。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：确认水声来源（可能推进时间）', primary:true},{label:'记下标记 · 0m', toast:'已标记：冬季走冰面'}]
+    },
+    'g-entry': {
+      title: '草原入口', kicker: '草原入口 · 土路', icon: 'i-crossroad', iconColor: '#c2ab80',
+      tags: [{text:'已踏勘', cls:''},{text:'入口', cls:'gold'}],
+      note: '土路在草丛里分岔，路牌被风吹得歪向一边；远处能看到几朵野花。',
+      env: '开阔草原 · 视野正常 · 白天适合赶路。',
+      rows: [
+        {icon:'i-grass', color:'rich', name:'草', count:'×4', state:'一般', cls:'fair', meter:50},
+        {icon:'i-twig', color:'', name:'树枝', count:'×2', state:'少量', cls:'empty', meter:30},
+        {icon:'i-flag', color:'gold', name:'路牌', count:'可观察', state:'未使用', cls:'neutral'}
+      ],
+      actions: [{label:'采集草 · 1h', toast:'采集草 · 推进 1h', primary:true},{label:'观察方向 · 1h', toast:'观察：确认牛群与花田方向'}]
+    },
+    'g-meadow': {
+      title: '草场', kicker: '资源点 · 开阔草原', icon: 'i-grass', iconColor: '#a9b97a',
+      tags: [{text:'已踏勘', cls:''},{text:'基础资源', cls:'gold'}],
+      note: '齐膝高的草丛随风起伏，草根间有兔子跳过的痕迹，偶尔有蝴蝶停留。',
+      env: '开阔草原 · 秋季草再生快 · 视野正常。',
+      rows: [
+        {icon:'i-grass', color:'rich', name:'草', count:'×8', state:'丰富', cls:'rich', meter:80},
+        {icon:'i-rabbit', color:'', name:'兔子', count:'常见', state:'可捕猎', cls:'fair', meter:60},
+        {icon:'i-butterfly', color:'', name:'蝴蝶', count:'白天', state:'出现', cls:'neutral'}
+      ],
+      actions: [{label:'采集草 · 1h', toast:'采集草 · 推进 1h（原型演示）', primary:true},{label:'观察踪迹 · 1h', toast:'观察：发现兔子窝方向'}]
+    },
+    'g-flower': {
+      title: '花田', kicker: '资源点 · 蜂群活动', icon: 'i-flower', iconColor: '#e0a96d',
+      tags: [{text:'已踏勘', cls:''},{text:'蜂蜜', cls:'gold'}],
+      note: '一整片野花在风里摇晃，蜜蜂围着花丛打转，隐约能看到远处的蜂巢。',
+      env: '开阔草原 · 春季蜜蜂更具攻击性 · 白天活跃。',
+      rows: [
+        {icon:'i-flower', color:'gold', name:'花', count:'×6', state:'丰富', cls:'rich', meter:80},
+        {icon:'i-bee', color:'', name:'蜜蜂', count:'×3', state:'白天活跃', cls:'fair', meter:55},
+        {icon:'i-bee', color:'', name:'蜂蜜', count:'可采', state:'有风险', cls:'danger'}
+      ],
+      actions: [{label:'采花 · 1h', toast:'采花 · 推进 1h', primary:true},{label:'取蜂蜜 · 1.5h', toast:'取蜂蜜 · 有被蛰风险（原型演示）'}]
+    },
+    'g-rabbit': {
+      title: '兔子窝', kicker: '资源点 · 兔群', icon: 'i-rabbit', iconColor: '#d8c59a',
+      tags: [{text:'已踏勘', cls:''},{text:'食物', cls:'gold'}],
+      note: '土坡上散布着十几个洞口，洞口边有胡萝卜叶子和细碎的爪印。',
+      env: '开阔草原 · 黄昏更活跃 · 捕猎过度会减少兔群。',
+      rows: [
+        {icon:'i-rabbit', color:'', name:'兔子', count:'×4', state:'常见', cls:'fair', meter:65},
+        {icon:'i-rabbit', color:'', name:'兔子洞', count:'可追踪', state:'可观察', cls:'neutral'},
+        {icon:'i-wheat', color:'', name:'胡萝卜', count:'×2', state:'少量', cls:'empty', meter:25}
+      ],
+      actions: [{label:'捕猎兔子 · 1h', toast:'捕猎兔子 · 推进 1h（原型演示）', primary:true},{label:'观察洞口 · 1h', toast:'观察：标记兔子窝位置'}]
+    },
+    'g-pond': {
+      title: '池塘', kicker: '水源 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
+      tags: [{text:'已踏勘', cls:''},{text:'水源', cls:'cyan'}],
+      note: '草原上的小池塘，水面漂着几片叶子，岸边有青蛙和芦苇。',
+      env: '水源 · 秋季可钓鱼 · 冬季结冰→捷径 · 春季青蛙活跃。',
+      rows: [
+        {icon:'i-pond', color:'cyan', name:'鱼', count:'可钓', state:'一般', cls:'fair', meter:55},
+        {icon:'i-pond', color:'', name:'青蛙', count:'春季', state:'春季活跃', cls:'neutral'},
+        {icon:'i-grass', color:'', name:'芦苇', count:'×2', state:'少量', cls:'empty', meter:30}
+      ],
+      actions: [{label:'钓鱼 · 1h', toast:'钓鱼 · 推进 1h（原型演示）', primary:true},{label:'查看冰面 · 0m', toast:'冬季结冰时，可作为通往牛群方向的捷径'}]
+    },
+    'g-cattle': {
+      title: '牛群', kicker: '资源点 · 皮弗娄牛群', icon: 'i-cow', iconColor: '#c7ac7d',
+      tags: [{text:'已踏勘', cls:''},{text:'牛毛 / 牛角', cls:'gold'},{text:'春季危险', cls:'danger'}],
+      note: '几头皮弗娄牛在低头吃草，地上散落着牛毛和便便，一头大牛正盯着你看。',
+      env: '开阔草原 · 春季发情危险 · 牛毛可再生。',
+      rows: [
+        {icon:'i-cow', color:'', name:'皮弗娄牛', count:'×5', state:'一般', cls:'fair', meter:70},
+        {icon:'i-cow', color:'', name:'牛毛', count:'可采集', state:'一般', cls:'fair', meter:50},
+        {icon:'i-cow', color:'', name:'便便', count:'可拾取', state:'常见', cls:'neutral'},
+        {icon:'i-alert', color:'danger', name:'牛角', count:'稀有', state:'激怒风险', cls:'danger'}
+      ],
+      actions: [{label:'靠近采牛毛 · 1h', toast:'采集牛毛 · 有被攻击风险（原型演示）', primary:true},{label:'保持距离观察 · 1h', toast:'观察：确认春季发情状态与牛群规模'}]
+    },
+    'g-spider': {
+      title: '蜘蛛巢', kicker: '危险点 · 草原边缘', icon: 'i-spider', iconColor: '#d27a6b',
+      tags: [{text:'已踏勘', cls:''},{text:'危险', cls:'danger'}],
+      note: '草原边缘的灌木上挂着蛛网，地上有被拖拽的痕迹，夜间能听到沙沙声。',
+      env: '草原边缘 · 白天可清理 · 夜间蜘蛛成群活跃。',
+      rows: [
+        {icon:'i-spider', color:'danger', name:'蜘蛛巢', count:'×1', state:'夜间活跃', cls:'danger'},
+        {icon:'i-spider', color:'', name:'蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
+        {icon:'i-spider', color:'', name:'骸骨', count:'可搜索', state:'精神代价', cls:'neutral'}
+      ],
+      actions: [{label:'白天清理 · 2h', toast:'开始清理蜘蛛巢（有风险，原型演示）', primary:true},{label:'绕开 · 30m', toast:'绕开蜘蛛巢，返回草原入口'}]
+    },
+    'g-fog': {
+      title: '未探明地点', kicker: '西南 · 大型蹄印', icon: 'i-fog', iconColor: '#9b8a6d',
+      tags: [{text:'迷雾', cls:''}],
+      note: '迹象：地上有一串大型蹄印，通向一片土坡；没有看到动物本身。',
+      env: '未探明 · 只有方向性迹象，不知道资源与危险。',
+      rows: [],
+      actions: [{label:'观察 · 1h', toast:'观察：确认蹄印大小与新鲜程度（可能推进时间）', primary:true},{label:'前往侦察 · 1.5h', toast:'前往未探明地点（未知风险）'}]
+    }
+  };
+
+  var currentView = 'forest';
+  var activeNodeEl = null;
+
+  function iconUse(id, color, size){
+    var s = size || 15;
+    var style = 'font-size:' + s + 'px' + (color ? ';color:' + color : '');
+    return '<svg class="icon" style="' + style + '"><use href="#' + id + '"/></svg>';
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('on'); }, 2200);
+  }
+
+  function closeSheet(){
+    sheet.classList.remove('open');
+    if (activeNodeEl) activeNodeEl.classList.remove('active');
+    activeNodeEl = null;
+    document.getElementById('mapBottom').style.transform = 'translateY(0)';
+  }
+
+  function openSheet(id, nodeEl){
+    var d = details[id];
+    if (!d) return;
+    if (activeNodeEl) activeNodeEl.classList.remove('active');
+    activeNodeEl = nodeEl || null;
+    if (activeNodeEl) activeNodeEl.classList.add('active');
+
+    sheetKicker.textContent = d.kicker || '';
+    sheetTitle.textContent = d.title;
+    sheetIconUse.setAttribute('href', '#' + (d.icon || 'i-flag'));
+    document.querySelector('#sheet .sheet-ico').style.color = d.iconColor || 'var(--gold)';
+
+    var html = '';
+    if (d.tags && d.tags.length){
+      html += '<div class="sheet-tags">' + d.tags.map(function(t){
+        return '<span class="stag ' + (t.cls || '') + '">' + t.text + '</span>';
+      }).join('') + '</div>';
+    }
+    if (d.note) html += '<p class="sheet-note">' + d.note + '</p>';
+    if (d.env) html += '<div class="sheet-env">' + iconUse('i-sun', 'var(--paper-faint)', 12) + '<span>' + d.env + '</span></div>';
+    if (d.rows && d.rows.length){
+      html += '<div class="sheet-sec"><span>这里有什么</span><em>按条目列出 · 定性状态</em></div>';
+      html += '<div class="res-list">' + d.rows.map(function(r){
+        var meter = '';
+        if (typeof r.meter === 'number'){
+          var cls = r.meter >= 70 ? '' : (r.meter >= 45 ? ' warn' : '');
+          if (r.cls === 'danger') cls = ' danger';
+          if (r.cls === 'neutral') cls = ' cool';
+          meter = '<span class="meter' + cls + '"><i style="width:' + r.meter + '%"></i></span>';
+        }
+        return '<div class="res-row">' +
+          '<span class="res-ico ' + (r.color || '') + '">' + iconUse(r.icon, null, 15) + '</span>' +
+          '<span class="res-name">' + r.name + (r.count ? '<em>' + r.count + '</em>' : '') + '</span>' +
+          '<span class="res-side">' + meter + '<span class="state ' + (r.cls || '') + '">' + r.state + '</span></span>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    sheetBody.innerHTML = html;
+
+    var actions = d.actions || [];
+    sheetActions.innerHTML = actions.map(function(a, i){
+      return '<button type="button" class="btn ' + (a.primary ? 'btn-primary' : 'btn-ghost') + (actions.length === 1 ? ' full' : '') + '" data-action="' + i + '">' + a.label + '</button>';
+    }).join('');
+    sheetActions.querySelectorAll('[data-action]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var a = actions[Number(btn.getAttribute('data-action'))];
+        if (a) showToast(a.toast || a.label);
+      });
+    });
+
+    document.getElementById('mapBottom').style.transform = 'translateY(110%)';
+    sheet.classList.add('open');
+  }
+
+  function switchView(name){
+    if (!views[name]) return;
+    currentView = name;
+    closeSheet();
+    document.querySelectorAll('.view').forEach(function(g){
+      g.classList.toggle('active', g.id === 'view-' + name);
+    });
+    var v = views[name];
+    document.getElementById('viewTitle').textContent = v.title;
+    document.getElementById('viewSub').textContent = v.sub;
+    document.getElementById('viewBadges').innerHTML = v.badges.map(function(b){
+      if (b.dot) return '<span class="map-badge"><i></i>' + b.text + '</span>';
+      return '<span class="map-badge">' + iconUse(b.icon, 'var(--paper-faint)', 10) + b.text + '</span>';
+    }).join('');
+    document.getElementById('posName').textContent = v.pos;
+    document.getElementById('posSub').textContent = v.sub;
+    document.getElementById('mapHint').textContent = v.hint;
+    document.querySelectorAll('.view-tabs button').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-view') === name);
+    });
+  }
+
+  document.querySelectorAll('.view-tabs button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      switchView(btn.getAttribute('data-view'));
+    });
+  });
+
+  document.querySelectorAll('.node').forEach(function(node){
+    node.addEventListener('click', function(e){
+      e.stopPropagation();
+      var region = node.getAttribute('data-region');
+      if (region){ switchView(region); return; }
+      var id = node.getAttribute('data-node');
+      if (!id) return;
+      if (sheet.classList.contains('open') && activeNodeEl === node){ closeSheet(); return; }
+      openSheet(id, node);
+    });
+  });
+
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  document.querySelector('.map-art').addEventListener('click', function(){
+    if (sheet.classList.contains('open')) closeSheet();
+  });
+  document.getElementById('returnBtn').addEventListener('click', function(){
+    showToast('沿已知路线回营 · 推进 1.5h（原型演示）');
+  });
+
+  // 初始状态
+  switchView('forest');
+})();
+</script>
+</body>
+</html>
