@@ -289,7 +289,7 @@ svg{display:block}
       <section class="map-screen">
         <div class="map-toolbar">
           <div class="map-title">
-            <div class="map-title-row"><svg class="icon"><use href="#i-map"/></svg><span id="viewTitle" style="font-family:var(--serif);font-size:15px;color:var(--bone)">世界地图</span> <span id="viewSub">幸存者地图</span></div>
+            <div class="map-title-row"><svg class="icon"><use href="#i-map"/></svg><span id="viewTitle" style="font-family:var(--serif);font-size:15px;color:var(--bone)">世界地图</span> <span id="viewSub">世界 / 区域缩放</span></div>
             <div class="map-badges" id="viewBadges"></div>
           </div>
           <div class="view-tabs" role="tablist" aria-label="地图层级">
@@ -354,7 +354,7 @@ svg{display:block}
               <circle class="node-ring camp" cx="195" cy="300" r="21"/>
               <svg x="186" y="291" width="18" height="18" viewBox="0 0 24 24" class="icon" style="width:18px;height:18px;color:#e8b45e"><use href="#i-tent"/></svg>
               <text class="node-label" x="195" y="339">营地</text>
-              <text class="node-sub camp" x="195" y="354">当前位置 · 主营地</text>
+              <text class="node-sub camp" x="195" y="354">当前位置 · 固定营地</text>
             </g>
             <g class="node" data-region="forest">
               <circle class="node-ring" cx="92" cy="200" r="23"/>
@@ -451,7 +451,7 @@ svg{display:block}
               <circle class="node-ring danger" cx="290" cy="235" r="21"/>
               <svg x="280" y="225" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d27a6b"><use href="#i-spider"/></svg>
               <text class="node-label" x="290" y="274">蜘蛛巢</text>
-              <text class="node-sub warn" x="290" y="289">蛛丝 · 夜间活跃</text>
+              <text class="node-sub warn" x="290" y="289">蜘蛛丝 · 夜间活跃</text>
             </g>
             <g class="node" data-node="f-wood">
               <circle class="node-ring" cx="300" cy="395" r="21"/>
@@ -562,7 +562,7 @@ svg{display:block}
               <circle class="node-ring danger" cx="322" cy="505" r="21"/>
               <svg x="312" y="495" width="20" height="20" viewBox="0 0 24 24" class="icon" style="width:20px;height:20px;color:#d27a6b"><use href="#i-spider"/></svg>
               <text class="node-label" x="322" y="544">蜘蛛巢</text>
-              <text class="node-sub warn" x="322" y="559">蛛丝 · 夜间活跃</text>
+              <text class="node-sub warn" x="322" y="559">蜘蛛丝 · 夜间活跃</text>
             </g>
             <g class="node" data-node="g-fog">
               <circle class="node-ring fog" cx="55" cy="520" r="19"/>
@@ -612,7 +612,7 @@ svg{display:block}
 
   var views = {
     world: {
-      title: '世界地图', sub: '幸存者地图',
+      title: '世界地图', sub: '世界 / 区域缩放',
       badges: [{dot:true,text:'已探明 3'},{icon:'i-fog',text:'3 处未探明'}],
       pos: '营地', sub: '当前位置 · 距营地 0',
       hint: '点击节点查看内容 · 点击“森林 / 草原”进入区域'
@@ -633,7 +633,7 @@ svg{display:block}
 
   var details = {
     camp: {
-      title: '营地 · 主营地', kicker: '起始区域 · 固定节点', icon: 'i-tent', iconColor: '#e8b45e',
+      title: '营地 · 固定营地', kicker: '起始区域 · 固定节点', icon: 'i-tent', iconColor: '#e8b45e',
       tags: [{text:'当前位置', cls:'gold'},{text:'安全', cls:'cyan'}],
       note: '火坑燃料 18h · 食物可撑 5 天 · 木材不足，西侧森林尚未探明。',
       env: '营地 · 可休息、烹饪、制作、整理背包；回营不重置时间与天气。',
@@ -706,11 +706,11 @@ svg{display:block}
     'f-spider': {
       title: '蜘蛛巢', kicker: '危险点 · 蛛网密布', icon: 'i-spider', iconColor: '#d27a6b',
       tags: [{text:'已踏勘', cls:''},{text:'危险', cls:'danger'}],
-      note: '三层高的蜘蛛巢挂在树干上，周围缠满蛛丝，地上散落着骨头。',
+      note: '三层高的蜘蛛巢挂在树干上，周围缠满蜘蛛丝，地上散落着骨头。',
       env: '密林 · 白天可清理 · 夜间蜘蛛成群活跃。',
       rows: [
         {icon:'i-spider', color:'danger', name:'蜘蛛巢', count:'×1', state:'夜间活跃', cls:'danger'},
-        {icon:'i-spider', color:'', name:'蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
+        {icon:'i-spider', color:'', name:'蜘蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
         {icon:'i-spider', color:'', name:'骸骨', count:'可搜索', state:'精神代价', cls:'neutral'}
       ],
       actions: [{label:'白天清理 · 2h', toast:'开始清理蜘蛛巢（有风险，原型演示）', primary:true},{label:'绕开 · 30m', toast:'绕开蜘蛛巢，前往相邻节点'}]
@@ -740,10 +740,10 @@ svg{display:block}
       actions: [{label:'搜索 · 1h', toast:'搜索废弃营地 · 推进 1h（可能触发事件）', primary:true},{label:'扎营过夜', toast:'原地扎营 · 消耗燃料与食物'}]
     },
     'f-pond': {
-      title: '池塘', kicker: '水源 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
-      tags: [{text:'已踏勘', cls:''},{text:'水源', cls:'cyan'}],
+      title: '池塘', kicker: '钓鱼 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
+      tags: [{text:'已踏勘', cls:''},{text:'季节捷径', cls:'cyan'}],
       note: '水面平静，岸边有成片的芦苇和青蛙脚印；冬天这里会变成一条捷径。',
-      env: '水源 · 秋季可钓鱼 · 冬季结冰可通行 · 春季青蛙活跃。',
+      env: '秋季可钓鱼 · 冬季结冰可通行 · 春季青蛙活跃。',
       rows: [
         {icon:'i-pond', color:'cyan', name:'鱼', count:'可钓', state:'一般', cls:'fair', meter:55},
         {icon:'i-pond', color:'', name:'青蛙', count:'春季', state:'春季活跃', cls:'neutral'},
@@ -757,7 +757,7 @@ svg{display:block}
       note: '迹象：树梢方向飘着一缕炊烟，时有时无；可能有其他人活动。',
       env: '未探明 · 只有方向性迹象，不知道这里是资源、地标还是危险。',
       rows: [],
-      actions: [{label:'观察 · 1h', toast:'观察：确认炊烟位置（可能推进时间）', primary:true},{label:'前往侦察 · 1.5h', toast:'前往未探明地点（未知风险）'}]
+      actions: [{label:'观察 · 1h', toast:'观察：确认炊烟位置（可能推进时间）', primary:true},{label:'前往该地点 · 1.5h', toast:'前往未探明地点（未知风险）'}]
     },
     'f-fog2': {
       title: '未探明地点', kicker: '东侧 · 蓝色虚线尽头', icon: 'i-fog', iconColor: '#9b8a6d',
@@ -816,10 +816,10 @@ svg{display:block}
       actions: [{label:'捕猎兔子 · 1h', toast:'捕猎兔子 · 推进 1h（原型演示）', primary:true},{label:'观察洞口 · 1h', toast:'观察：标记兔子窝位置'}]
     },
     'g-pond': {
-      title: '池塘', kicker: '水源 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
-      tags: [{text:'已踏勘', cls:''},{text:'水源', cls:'cyan'}],
+      title: '池塘', kicker: '钓鱼 · 冬季可结冰通行', icon: 'i-pond', iconColor: '#82b9bd',
+      tags: [{text:'已踏勘', cls:''},{text:'季节捷径', cls:'cyan'}],
       note: '草原上的小池塘，水面漂着几片叶子，岸边有青蛙和芦苇。',
-      env: '水源 · 秋季可钓鱼 · 冬季结冰→捷径 · 春季青蛙活跃。',
+      env: '秋季可钓鱼 · 冬季结冰→捷径 · 春季青蛙活跃。',
       rows: [
         {icon:'i-pond', color:'cyan', name:'鱼', count:'可钓', state:'一般', cls:'fair', meter:55},
         {icon:'i-pond', color:'', name:'青蛙', count:'春季', state:'春季活跃', cls:'neutral'},
@@ -847,7 +847,7 @@ svg{display:block}
       env: '草原边缘 · 白天可清理 · 夜间蜘蛛成群活跃。',
       rows: [
         {icon:'i-spider', color:'danger', name:'蜘蛛巢', count:'×1', state:'夜间活跃', cls:'danger'},
-        {icon:'i-spider', color:'', name:'蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
+        {icon:'i-spider', color:'', name:'蜘蛛丝', count:'可拾取', state:'一般', cls:'fair', meter:50},
         {icon:'i-spider', color:'', name:'骸骨', count:'可搜索', state:'精神代价', cls:'neutral'}
       ],
       actions: [{label:'白天清理 · 2h', toast:'开始清理蜘蛛巢（有风险，原型演示）', primary:true},{label:'绕开 · 30m', toast:'绕开蜘蛛巢，返回草原入口'}]
@@ -858,7 +858,7 @@ svg{display:block}
       note: '迹象：地上有一串大型蹄印，通向一片土坡；没有看到动物本身。',
       env: '未探明 · 只有方向性迹象，不知道资源与危险。',
       rows: [],
-      actions: [{label:'观察 · 1h', toast:'观察：确认蹄印大小与新鲜程度（可能推进时间）', primary:true},{label:'前往侦察 · 1.5h', toast:'前往未探明地点（未知风险）'}]
+      actions: [{label:'观察 · 1h', toast:'观察：确认蹄印大小与新鲜程度（可能推进时间）', primary:true},{label:'前往该地点 · 1.5h', toast:'前往未探明地点（未知风险）'}]
     }
   };
 
